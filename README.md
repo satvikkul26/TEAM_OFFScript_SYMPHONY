@@ -50,13 +50,6 @@ npm install
 npm run dev
 ```
 
-## Production Build & Preview
-
-```bash
-npm run build
-npm run preview
-```
-
 ## Privacy & Scope
 
 All webcam tracking, gesture detection, audio playback, and microphone monitoring run locally in your browser. Symphony has no accounts, no backend, no recording, and no downloads. Only user-created custom moods and the one-time camera tutorial dismissal flag are stored in `localStorage`.
