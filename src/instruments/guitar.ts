@@ -79,12 +79,12 @@ export function createElectricGuitar(): PlayableInstrument {
   const output = new Tone.Gain(1);
   const cabinet = new Tone.Filter({ type: 'lowpass', frequency: 2650, rolloff: -24 }).connect(output);
   const midPresence = new Tone.Filter({ type: 'peaking', frequency: 920, Q: 1.5, gain: 2.8 }).connect(cabinet);
-  const drive = new Tone.Distortion({ distortion: 0.26, oversample: '2x', wet: 0.62 }).connect(midPresence);
+  const drive = new Tone.Distortion({ distortion: 0.24, oversample: 'none', wet: 0.58 }).connect(midPresence);
 
   const synth = new Tone.PolySynth(Tone.Synth, {
     oscillator: { type: 'fatsawtooth', count: 2, spread: 8 },
-    envelope: { attack: 0.01, decay: 0.55, sustain: 0.38, release: 0.85 },
-    volume: -14,
+    envelope: { attack: 0.012, decay: 0.52, sustain: 0.35, release: 0.78 },
+    volume: -16,
   }).connect(drive);
   synth.maxPolyphony = 10;
 

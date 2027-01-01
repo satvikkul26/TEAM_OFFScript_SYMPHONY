@@ -27,6 +27,7 @@ export interface SlotAudioChannel {
 class SymphonyAudioEngine {
   private initialized = false;
   private masterGain: Tone.Gain | null = null;
+  private masterComp: Tone.Compressor | null = null;
   private limiter: Tone.Limiter | null = null;
   private reverb: Tone.Reverb | null = null;
   private delay: Tone.FeedbackDelay | null = null;
@@ -66,14 +67,32 @@ class SymphonyAudioEngine {
       return;
     }
 
+    // Use a larger playback audio buffer with lookAhead to prevent dropouts/crackling
+    // while MediaPipe hand tracking and React UI share the main thread.
+    try {
+      const ctx = new Tone.Context({
+        latencyHint: 'playback',
+        lookAhead: 0.12,
+      });
+      Tone.setContext(ctx);
+    } catch {
+      // Fall back to existing context if browser disallows replacing it
+    }
+
     await Tone.start();
 
-    this.limiter = new Tone.Limiter(-1).toDestination();
-    this.masterGain = new Tone.Gain(0.82).connect(this.limiter);
+    this.limiter = new Tone.Limiter(-2).toDestination();
+    this.masterComp = new Tone.Compressor({
+      threshold: -16,
+      ratio: 2.5,
+      attack: 0.015,
+      release: 0.18,
+    }).connect(this.limiter);
+    this.masterGain = new Tone.Gain(0.76).connect(this.masterComp);
 
-    // Subtle warm studio room reverb & synced tape delay
-    this.reverb = new Tone.Reverb({ decay: 2.3, preDelay: 0.015, wet: 0.18 }).connect(this.masterGain);
-    this.delay = new Tone.FeedbackDelay({ delayTime: '8n', feedback: 0.22, wet: 0.07 }).connect(this.reverb);
+    // Subtle warm studio room reverb & synced tape delay (slightly shorter tail for lighter CPU)
+    this.reverb = new Tone.Reverb({ decay: 1.8, preDelay: 0.018, wet: 0.16 }).connect(this.masterGain);
+    this.delay = new Tone.FeedbackDelay({ delayTime: '8n', feedback: 0.2, wet: 0.06 }).connect(this.reverb);
 
     // Attach centralized clock metronome & independent drum sequencer
     musicClock.attachMetronome(this.masterGain);
@@ -278,6 +297,8 @@ class SymphonyAudioEngine {
     this.clockUnsub?.();
     this.stopEverything();
     drumSequencer.dispose();
+    this.masterComp?.dispose();
+    this.masterComp = null;
   }
 }
 

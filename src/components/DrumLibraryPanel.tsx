@@ -1,11 +1,12 @@
+import { useEffect, useState } from 'react';
 import { Play, Pause, Square, Volume2, VolumeX } from 'lucide-react';
 import { DRUM_BEAT_LIBRARY } from '../services/drumBeatLibrary';
+import { drumSequencer } from '../services/drumSequencer';
 
 interface DrumLibraryPanelProps {
   activeBeatId: string;
   pendingBeatId: string | null;
   isPlaying: boolean;
-  currentStep: number;
   volume: number;
   muted: boolean;
   onSelectBeat: (id: string) => void;
@@ -19,7 +20,6 @@ export function DrumLibraryPanel({
   activeBeatId,
   pendingBeatId,
   isPlaying,
-  currentStep,
   volume,
   muted,
   onSelectBeat,
@@ -28,6 +28,15 @@ export function DrumLibraryPanel({
   onVolumeChange,
   onToggleMute,
 }: DrumLibraryPanelProps) {
+  const [currentStep, setCurrentStep] = useState(-1);
+
+  // Subscribe locally to 16th-note step pulses so playing drums doesn't re-render Studio
+  useEffect(() => {
+    return drumSequencer.subscribeStep((step) => {
+      setCurrentStep(step);
+    });
+  }, []);
+
   const activePreset = DRUM_BEAT_LIBRARY.find((b) => b.id === activeBeatId) ?? DRUM_BEAT_LIBRARY[0];
 
   return (

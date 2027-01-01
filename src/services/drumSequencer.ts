@@ -3,9 +3,13 @@ import { createDrums, type DrumHit, type DrumInstrument } from '../instruments/d
 import { DRUM_BEAT_LIBRARY, getDrumBeatById, type DrumBeatPreset } from './drumBeatLibrary';
 import { musicClock, type ClockTick } from './musicClock';
 
+type StepListener = (step: number) => void;
+
 /**
  * Independent, synchronized drum loop sequencer driven exclusively by the shared
- * Tone.Transport clock (`musicClock`). Switches beats cleanly at bar boundaries.
+ * Tone.Transport clock (`musicClock`).
+ * Emits coarse state changes separately from 16th-note step updates so playing
+ * drums never forces the entire Studio tree to re-render 8 times per second.
  */
 class SymphonyDrumSequencer {
   private kit: DrumInstrument | null = null;
@@ -13,20 +17,25 @@ class SymphonyDrumSequencer {
   private activeBeat: DrumBeatPreset = DRUM_BEAT_LIBRARY[0];
   private pendingBeat: DrumBeatPreset | null = null;
   private playing = false;
-  private volume = 0.8;
+  private volume = 0.75;
   private muted = false;
   private unsubscribeStep: (() => void) | null = null;
   private unsubscribeBar: (() => void) | null = null;
+  private stepListeners = new Set<StepListener>();
 
   private onStateChange?: (state: {
     playing: boolean;
     activeBeatId: string;
     pendingBeatId: string | null;
-    currentStep: number;
   }) => void;
 
   public setStateListener(cb: typeof this.onStateChange) {
     this.onStateChange = cb;
+  }
+
+  public subscribeStep(listener: StepListener): () => void {
+    this.stepListeners.add(listener);
+    return () => this.stepListeners.delete(listener);
   }
 
   public init(destination: Tone.ToneAudioNode) {
@@ -40,7 +49,7 @@ class SymphonyDrumSequencer {
         this.activeBeat = this.pendingBeat;
         this.pendingBeat = null;
         musicClock.setTimeSignature(this.activeBeat.timeSignature);
-        this.emitState(-1);
+        this.emitState();
       }
     });
 
@@ -61,19 +70,24 @@ class SymphonyDrumSequencer {
         }
       }
 
-      Tone.Draw.schedule(() => {
-        this.emitState(step);
-      }, tick.time);
+      if (this.stepListeners.size > 0) {
+        Tone.Draw.schedule(() => {
+          this.stepListeners.forEach((cb) => cb(step));
+        }, tick.time);
+      }
     });
   }
 
-  private emitState(currentStep: number) {
+  private emitState() {
     this.onStateChange?.({
       playing: this.playing,
       activeBeatId: this.activeBeat.id,
       pendingBeatId: this.pendingBeat?.id ?? null,
-      currentStep,
     });
+  }
+
+  private emitStep(step: number) {
+    this.stepListeners.forEach((cb) => cb(step));
   }
 
   public getActiveBeat(): DrumBeatPreset {
@@ -84,12 +98,13 @@ class SymphonyDrumSequencer {
     const next = getDrumBeatById(beatId);
     if (this.playing && queueIfPlaying && next.id !== this.activeBeat.id) {
       this.pendingBeat = next;
-      this.emitState(-1);
+      this.emitState();
     } else {
       this.pendingBeat = null;
       this.activeBeat = next;
       musicClock.setTimeSignature(next.timeSignature);
-      this.emitState(-1);
+      this.emitState();
+      this.emitStep(-1);
     }
   }
 
@@ -98,18 +113,21 @@ class SymphonyDrumSequencer {
     this.playing = true;
     musicClock.setTimeSignature(this.activeBeat.timeSignature);
     musicClock.start();
-    this.emitState(0);
+    this.emitState();
+    this.emitStep(0);
   }
 
   public pause() {
     this.playing = false;
-    this.emitState(-1);
+    this.emitState();
+    this.emitStep(-1);
   }
 
   public stop() {
     this.playing = false;
     this.pendingBeat = null;
-    this.emitState(-1);
+    this.emitState();
+    this.emitStep(-1);
   }
 
   public setVolume(vol: number) {
@@ -135,6 +153,7 @@ class SymphonyDrumSequencer {
   public dispose() {
     this.unsubscribeStep?.();
     this.unsubscribeBar?.();
+    this.stepListeners.clear();
     this.kit?.dispose();
     this.gain?.dispose();
     this.kit = null;

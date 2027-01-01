@@ -7,10 +7,10 @@ import { audioEngine } from '../services/audioEngine';
 import type { DrumHit } from '../instruments/drums';
 
 export const DEFAULT_AUDIO_EFFECTS: AudioEffectsState = {
-  reverbWet: 0.18,
-  delayWet: 0.07,
+  reverbWet: 0.16,
+  delayWet: 0.06,
   delayTime: '8n',
-  masterVolume: 0.82,
+  masterVolume: 0.76,
   bpm: 108,
   metronomeEnabled: false,
   metronomeBeat: -1,

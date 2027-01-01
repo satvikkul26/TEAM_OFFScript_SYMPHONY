@@ -26,6 +26,7 @@ export function useHandTracking({ onHandsFrame }: HandTrackingOptions = {}) {
   const rafRef = useRef<number | null>(null);
   const lastVideoTimeRef = useRef(-1);
   const activeRef = useRef(false);
+  const hadHandsRef = useRef(false);
   const onHandsFrameRef = useRef(onHandsFrame);
   const fpsCounterRef = useRef({ frames: 0, lastReset: performance.now() });
 
@@ -124,7 +125,11 @@ export function useHandTracking({ onHandsFrame }: HandTrackingOptions = {}) {
           if (!seenSides.has('Left')) gestureEngineRef.current.resetHand('Left');
           if (!seenSides.has('Right')) gestureEngineRef.current.resetHand('Right');
 
-          setTrackedHands(nextHands);
+          // Avoid re-rendering React on every empty camera frame
+          if (nextHands.length > 0 || hadHandsRef.current) {
+            hadHandsRef.current = nextHands.length > 0;
+            setTrackedHands(nextHands);
+          }
           onHandsFrameRef.current?.(nextHands);
 
           fpsCounterRef.current.frames++;

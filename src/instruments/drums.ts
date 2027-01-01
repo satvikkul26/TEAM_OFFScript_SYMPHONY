@@ -8,83 +8,87 @@ export interface DrumInstrument extends PlayableInstrument {
 }
 
 /**
- * Tactile acoustic-inspired drum kit combining membrane punch,
- * filtered noise snare wire, and metallic cymbal synthesis.
+ * Clean, click-free acoustic-inspired drum kit tuned with generous headroom
+ * so stacked hits + chords stay punchy and never crackle or clip.
  */
 export function createDrums(): DrumInstrument {
-  const output = new Tone.Gain(1);
-  const compressor = new Tone.Compressor({ threshold: -16, ratio: 3.5, attack: 0.005, release: 0.14 }).connect(output);
+  const output = new Tone.Gain(0.82);
+  const compressor = new Tone.Compressor({
+    threshold: -18,
+    ratio: 2.5,
+    attack: 0.012,
+    release: 0.18,
+  }).connect(output);
 
-  // Kick
+  // Kick — slightly softened 6ms attack removes DC click transients
   const kick = new Tone.MembraneSynth({
     pitchDecay: 0.055,
-    octaves: 5.5,
+    octaves: 5.0,
     oscillator: { type: 'sine' },
-    envelope: { attack: 0.002, decay: 0.34, sustain: 0.01, release: 0.3 },
-    volume: 1,
-  }).connect(compressor);
-
-  // Snare (dual layer: body + wire snap)
-  const snareBody = new Tone.MembraneSynth({
-    pitchDecay: 0.025,
-    octaves: 2.2,
-    oscillator: { type: 'triangle' },
-    envelope: { attack: 0.001, decay: 0.11, sustain: 0, release: 0.08 },
+    envelope: { attack: 0.006, decay: 0.3, sustain: 0.005, release: 0.24 },
     volume: -6,
   }).connect(compressor);
 
-  const snareFilter = new Tone.Filter({ type: 'bandpass', frequency: 1950, Q: 0.85 }).connect(compressor);
+  // Snare (dual layer: warm body + filtered wire snap)
+  const snareBody = new Tone.MembraneSynth({
+    pitchDecay: 0.024,
+    octaves: 2.1,
+    oscillator: { type: 'triangle' },
+    envelope: { attack: 0.004, decay: 0.1, sustain: 0, release: 0.08 },
+    volume: -12,
+  }).connect(compressor);
+
+  const snareFilter = new Tone.Filter({ type: 'bandpass', frequency: 1900, Q: 0.85 }).connect(compressor);
   const snareNoise = new Tone.NoiseSynth({
-    noise: { type: 'white' },
-    envelope: { attack: 0.001, decay: 0.17, sustain: 0, release: 0.06 },
-    volume: -4,
+    noise: { type: 'pink' },
+    envelope: { attack: 0.005, decay: 0.15, sustain: 0, release: 0.06 },
+    volume: -10,
   }).connect(snareFilter);
 
   // Closed Hi-Hat
-  const hihatFilter = new Tone.Filter({ type: 'highpass', frequency: 6800 }).connect(compressor);
+  const hihatFilter = new Tone.Filter({ type: 'highpass', frequency: 6600 }).connect(compressor);
   const hihat = new Tone.NoiseSynth({
     noise: { type: 'white' },
-    envelope: { attack: 0.001, decay: 0.048, sustain: 0, release: 0.02 },
-    volume: -10,
+    envelope: { attack: 0.004, decay: 0.045, sustain: 0, release: 0.025 },
+    volume: -17,
   }).connect(hihatFilter);
 
   // Open Hi-Hat
-  const openhatFilter = new Tone.Filter({ type: 'highpass', frequency: 5800 }).connect(compressor);
+  const openhatFilter = new Tone.Filter({ type: 'highpass', frequency: 5600 }).connect(compressor);
   const openhat = new Tone.NoiseSynth({
     noise: { type: 'white' },
-    envelope: { attack: 0.002, decay: 0.34, sustain: 0.02, release: 0.18 },
-    volume: -10,
+    envelope: { attack: 0.005, decay: 0.3, sustain: 0.01, release: 0.16 },
+    volume: -17,
   }).connect(openhatFilter);
 
   // Floor Tom
   const tom = new Tone.MembraneSynth({
     pitchDecay: 0.045,
-    octaves: 3,
+    octaves: 2.8,
     oscillator: { type: 'sine' },
-    envelope: { attack: 0.002, decay: 0.28, sustain: 0.01, release: 0.22 },
-    volume: -2,
+    envelope: { attack: 0.006, decay: 0.26, sustain: 0.005, release: 0.2 },
+    volume: -9,
   }).connect(compressor);
 
   // Crash Cymbal
-  const crashFilter = new Tone.Filter({ type: 'bandpass', frequency: 4800, Q: 0.45 }).connect(compressor);
+  const crashFilter = new Tone.Filter({ type: 'bandpass', frequency: 4600, Q: 0.5 }).connect(compressor);
   const crash = new Tone.NoiseSynth({
     noise: { type: 'pink' },
-    envelope: { attack: 0.003, decay: 1.35, sustain: 0, release: 0.55 },
-    volume: -7,
+    envelope: { attack: 0.012, decay: 1.2, sustain: 0, release: 0.45 },
+    volume: -14,
   }).connect(crashFilter);
 
-  // Ride Cymbal
-  const ride = new Tone.MetalSynth({
-    envelope: { attack: 0.001, decay: 0.65, release: 0.25 },
-    harmonicity: 5.1,
-    modulationIndex: 28,
-    resonance: 4200,
-    octaves: 1.2,
-    volume: -18,
-  }).connect(compressor);
+  // Ride Cymbal — lightweight filtered noise ring (replaces CPU-heavy 6-osc MetalSynth)
+  const rideHigh = new Tone.Filter({ type: 'highpass', frequency: 4200 }).connect(compressor);
+  const rideBand = new Tone.Filter({ type: 'peaking', frequency: 5600, Q: 2.2, gain: 4 }).connect(rideHigh);
+  const ride = new Tone.NoiseSynth({
+    noise: { type: 'pink' },
+    envelope: { attack: 0.004, decay: 0.48, sustain: 0, release: 0.2 },
+    volume: -16,
+  }).connect(rideBand);
 
   const triggerDrum = (pad: DrumHit, velocity = 0.85, time?: number) => {
-    const v = Math.max(0.2, Math.min(1, velocity));
+    const v = Math.max(0.18, Math.min(0.95, velocity));
     const t = time ?? Tone.now();
     switch (pad) {
       case 'kick':
@@ -107,7 +111,7 @@ export function createDrums(): DrumInstrument {
         crash.triggerAttackRelease('2n', t, v);
         break;
       case 'ride':
-        ride.triggerAttackRelease('C6', '8n', t, v * 0.85);
+        ride.triggerAttackRelease('8n', t, v * 0.85);
         break;
     }
   };
@@ -144,6 +148,8 @@ export function createDrums(): DrumInstrument {
       crash.dispose();
       crashFilter.dispose();
       ride.dispose();
+      rideBand.dispose();
+      rideHigh.dispose();
       compressor.dispose();
       output.dispose();
     },

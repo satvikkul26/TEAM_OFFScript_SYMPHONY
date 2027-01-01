@@ -142,8 +142,7 @@ export function Studio({
     playing: false,
     activeBeatId: DRUM_BEAT_LIBRARY[0].id,
     pendingBeatId: null as string | null,
-    currentStep: -1,
-    volume: 0.8,
+    volume: 0.75,
     muted: false,
   });
 
@@ -207,7 +206,6 @@ export function Studio({
         playing: s.playing,
         activeBeatId: s.activeBeatId,
         pendingBeatId: s.pendingBeatId,
-        currentStep: s.currentStep,
       }));
     });
     return () => {
@@ -938,7 +936,6 @@ export function Studio({
           activeBeatId={drumState.activeBeatId}
           pendingBeatId={drumState.pendingBeatId}
           isPlaying={drumState.playing}
-          currentStep={drumState.currentStep}
           volume={drumState.volume}
           muted={drumState.muted}
           onSelectBeat={handleSelectBeat}
